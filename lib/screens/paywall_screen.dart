@@ -1,17 +1,23 @@
-/// S6 — Ecosy Pro Paywall (Always Obsidian Ink `#0B0D10`, Apple 3.1.2 Compliant).
+/// S6 — Ecosy Pro Paywall (Always Obsidian Ink `#0B0D10`, Play Billing & Apple 3.1.2 Compliant).
 ///
 /// Features:
 /// - Immediately visible `X` close button (`48dp` target — zero dark patterns)
 /// - 5 crisp Lucide `#2DD4BF` benefits
-/// - 3 selectable offers: Lifetime (`99.000₫ / $4.99` highlighted), Annual, Monthly
+/// - 3 selectable offers: Lifetime (`pro.ecosy.spend.lifetime`), Annual (`pro.ecosy.spend.pro.annual`),
+///   Monthly (`pro.ecosy.spend.pro.monthly`) displaying live Store localized prices with static fallback
+/// - 100% genuine Google Play Billing / StoreKit purchase & restore pipeline (ZERO fake Pro unlock)
 /// - Mandatory Apple 3.1.2 footer: Restore Purchases, Terms (`https://ecosy.pro/terms`),
-///   Privacy (`https://ecosy.pro/privacy`), and clear auto-renewal disclaimer.
+///   Privacy (`https://ecosy.pro/privacy`), opened externally via `url_launcher` with Copy URL fallback.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/spend_repository.dart';
+import '../services/billing_service.dart';
+import '../services/external_link_service.dart';
 import '../services/monetization_service.dart';
 import '../theme/ecosy_theme.dart';
 import '../theme/ecosy_tokens.dart';
@@ -19,9 +25,14 @@ import '../widgets/ecosy_icons.dart';
 import '../widgets/pressable_scale.dart';
 
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key, required this.controller});
+  const PaywallScreen({
+    super.key,
+    required this.controller,
+    this.linkService = ExternalLinkService.instance,
+  });
 
   final SpendController controller;
+  final ExternalLinkService linkService;
 
   static Future<void> show(BuildContext context, SpendController controller) {
     return Navigator.of(context).push(
@@ -38,38 +49,132 @@ class PaywallScreen extends StatefulWidget {
 
 class _PaywallScreenState extends State<PaywallScreen> {
   ProPlanId _selected = ProPlanId.lifetime;
-  bool _busy = false;
+  bool _actionBusy = false;
+  StorePurchaseStatus? _observedPurchaseStatus;
+  bool _wasPro = false;
+
+  BillingService get _billing => widget.controller.billingService;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasPro = widget.controller.settings.isPro;
+    _observedPurchaseStatus = _billing.lastPurchaseStatus;
+    _billing.addListener(_onBillingOrControllerChanged);
+    widget.controller.addListener(_onBillingOrControllerChanged);
+
+    if (!_billing.isInitialized) {
+      unawaited(_billing.initialize());
+    } else if (_billing.productsById.isEmpty && !_billing.isLoadingCatalog) {
+      unawaited(_billing.refreshCatalog());
+    }
+  }
+
+  @override
+  void dispose() {
+    _billing.removeListener(_onBillingOrControllerChanged);
+    widget.controller.removeListener(_onBillingOrControllerChanged);
+    super.dispose();
+  }
+
+  void _onBillingOrControllerChanged() {
+    if (!mounted) return;
+    final s = widget.controller.strings;
+    final nowPro = widget.controller.settings.isPro;
+    final nextStatus = _billing.lastPurchaseStatus;
+
+    if (!_wasPro && nowPro) {
+      _wasPro = true;
+      if (widget.controller.settings.hapticsEnabled) {
+        HapticFeedback.mediumImpact();
+      }
+      _showSnack(s.s6PurchaseSuccess);
+    } else if (nextStatus != null && nextStatus != _observedPurchaseStatus) {
+      if (nextStatus == StorePurchaseStatus.canceled) {
+        _showSnack(s.s6PurchaseCanceled);
+      } else if (nextStatus == StorePurchaseStatus.error) {
+        _showSnack(s.s6PurchaseFailed);
+      }
+    }
+
+    _observedPurchaseStatus = nextStatus;
+    setState(() {});
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+  }
 
   Future<void> _purchaseSelected() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    await widget.controller.unlockPro();
+    if (_actionBusy || _billing.isBusy) return;
+    setState(() => _actionBusy = true);
+    final result = await _billing.purchasePlan(_selected);
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (widget.controller.settings.hapticsEnabled) {
-      HapticFeedback.mediumImpact();
+    setState(() => _actionBusy = false);
+
+    final s = widget.controller.strings;
+    switch (result.status) {
+      case BillingActionStatus.launched:
+        // Entitlement is unlocked strictly by BillingService purchaseStream
+        // upon StorePurchaseStatus.purchased. Never unlock optimistically here.
+        break;
+      case BillingActionStatus.alreadyPro:
+        _showSnack(s.s6ActiveTitle);
+      case BillingActionStatus.storeUnavailable:
+        _showSnack(s.s6StoreUnavailable);
+      case BillingActionStatus.skuNotFound:
+        _showSnack(s.s6SkuNotConfigured);
+      case BillingActionStatus.failed:
+        _showSnack(s.s6PurchaseFailed);
+      case BillingActionStatus.restoreRequested:
+        break;
     }
-    Navigator.of(context).pop();
   }
 
   Future<void> _restorePurchases() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (_actionBusy || _billing.isBusy) return;
+    setState(() => _actionBusy = true);
+    final result = await _billing.restorePurchases();
+    if (result.status == BillingActionStatus.restoreRequested) {
+      // Allow a brief window for the platform store to emit restored purchases.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _actionBusy = false);
+
     final s = widget.controller.strings;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          widget.controller.settings.isPro
-              ? s.s6ActiveTitle
-              : (s.isVi
-                  ? 'Không tìm thấy giao dịch Store trước đó trên thiết bị này.'
-                  : 'No prior store purchases found on this device.'),
-        ),
-      ),
-    );
+    if (result.status == BillingActionStatus.storeUnavailable) {
+      _showSnack(s.s6StoreUnavailable);
+      return;
+    }
+    if (result.status == BillingActionStatus.failed) {
+      _showSnack(s.s6PurchaseFailed);
+      return;
+    }
+
+    if (widget.controller.settings.isPro) {
+      _showSnack(s.s6ActiveTitle);
+    } else {
+      _showSnack(s.s6RestoreNotFound);
+    }
+  }
+
+  Future<void> _openLegalUrl(String title, String url) async {
+    final launched = await widget.linkService.openExternalUrl(url);
+    if (!launched && mounted) {
+      _showLegalUrlDialog(title, url);
+    }
   }
 
   void _showLegalUrlDialog(String title, String url) {
@@ -110,6 +215,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final isVi = s.isVi;
     final haptics = widget.controller.settings.hapticsEnabled;
     final isPro = widget.controller.settings.isPro;
+    final busy = _actionBusy || _billing.isBusy;
 
     return Theme(
       data: EcosyTheme.build(c, isVi: isVi),
@@ -225,7 +331,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   children: <Widget>[
                     if (!isPro)
                       PressableScale(
-                        enabled: !_busy,
+                        enabled: !busy,
                         haptic: EcosyHapticKind.medium,
                         hapticsEnabled: haptics,
                         onTap: _purchaseSelected,
@@ -237,7 +343,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             color: c.accentPrimary,
                             borderRadius: BorderRadius.circular(EcosyRadius.cardSm),
                           ),
-                          child: _busy
+                          child: busy
                               ? SizedBox(
                                   width: 20,
                                   height: 20,
@@ -267,14 +373,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           _legalLink(
                             c,
                             s.s6Terms,
-                            () => _showLegalUrlDialog(s.s6Terms, MonetizationService.termsUrl),
+                            () => _openLegalUrl(s.s6Terms, MonetizationService.termsUrl),
                             isVi,
                           ),
                           Text(' · ', style: EcosyTypography.microLabel(c, color: c.textTertiary)),
                           _legalLink(
                             c,
                             s.s6Privacy,
-                            () => _showLegalUrlDialog(s.s6Privacy, MonetizationService.privacyUrl),
+                            () => _openLegalUrl(s.s6Privacy, MonetizationService.privacyUrl),
                             isVi,
                           ),
                         ],
@@ -343,6 +449,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Widget _planCard(EcosyColors c, ProPlanOffer offer, bool isVi, bool haptics) {
     final s = widget.controller.strings;
     final selected = _selected == offer.id;
+    final priceLabel = _billing.displayPriceFor(offer, widget.controller.currencyCode);
 
     String title;
     String subtitle;
@@ -394,7 +501,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ),
             const SizedBox(width: EcosySpacing.s3),
             Text(
-              offer.formattedPrice(widget.controller.currencyCode),
+              priceLabel,
               style: EcosyTypography.titleMedium(
                 c,
                 color: selected ? c.accentPrimary : c.textPrimary,

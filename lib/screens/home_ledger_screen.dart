@@ -19,6 +19,7 @@ import '../data/spend_repository.dart';
 import '../services/monetization_service.dart';
 import '../theme/ecosy_theme.dart';
 import '../theme/ecosy_tokens.dart';
+import '../widgets/ecosy_banner_ad.dart';
 import '../widgets/ecosy_icons.dart';
 import '../widgets/ecosy_states.dart';
 import '../widgets/pressable_scale.dart';
@@ -179,9 +180,8 @@ class HomeLedgerScreen extends StatelessWidget {
                   EcosySpacing.pageX,
                   EcosySpacing.s4,
                 ),
-                child: AdSlotCard(
+                child: EcosyBannerAdSlot(
                   strings: s,
-                  testUnitId: MonetizationService.androidTestBannerId,
                   onRemoveAdsTap: onOpenPaywall,
                 ),
               ),

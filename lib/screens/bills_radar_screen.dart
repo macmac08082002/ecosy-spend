@@ -17,6 +17,7 @@ import '../data/spend_repository.dart';
 import '../services/monetization_service.dart';
 import '../theme/ecosy_theme.dart';
 import '../theme/ecosy_tokens.dart';
+import '../widgets/ecosy_banner_ad.dart';
 import '../widgets/ecosy_icons.dart';
 import '../widgets/ecosy_states.dart';
 import '../widgets/pressable_scale.dart';
@@ -202,9 +203,8 @@ class _BillsRadarScreenState extends State<BillsRadarScreen> {
 
           if (showAd) ...[
             const SizedBox(height: EcosySpacing.s2),
-            AdSlotCard(
+            EcosyBannerAdSlot(
               strings: s,
-              testUnitId: MonetizationService.androidTestNativeId,
               onRemoveAdsTap: widget.onOpenPaywall,
             ),
           ],

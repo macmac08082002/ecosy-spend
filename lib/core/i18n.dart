@@ -201,6 +201,24 @@ class AppStrings {
   String get s6StoreDisclaimer => isVi
       ? 'Thanh toán xử lý qua Apple App Store / Google Play. Gói định kỳ tự động gia hạn trừ khi hủy trước 24h.'
       : 'Payment is processed via Apple App Store / Google Play. Subscriptions renew unless cancelled 24h prior.';
+  String get s6StoreUnavailable => isVi
+      ? 'Google Play Billing / App Store hiện chưa sẵn sàng trên thiết bị này. Vui lòng cài ứng dụng từ cửa hàng chính thức để nâng cấp.'
+      : 'Store Billing is unavailable on this device. Please install from Google Play or the App Store to upgrade.';
+  String get s6SkuNotConfigured => isVi
+      ? 'Gói Ecosy Pro đang được đồng bộ trên Google Play / App Store và chưa mở bán trên bản cài thử này.'
+      : 'This Ecosy Pro plan is not active on Google Play / App Store for this test build yet.';
+  String get s6PurchaseCanceled => isVi
+      ? 'Giao dịch đã được hủy — chưa có khoản phí nào phát sinh.'
+      : 'Purchase canceled — no charge was made.';
+  String get s6PurchaseFailed => isVi
+      ? 'Không thể hoàn tất giao dịch qua Store. Vui lòng thử lại sau.'
+      : 'Could not complete the Store purchase. Please try again later.';
+  String get s6PurchaseSuccess => isVi
+      ? 'Chào mừng bạn đến với Ecosy Pro! Toàn bộ tính năng đã mở khóa.'
+      : 'Welcome to Ecosy Pro! All Pro features are now unlocked.';
+  String get s6RestoreNotFound => isVi
+      ? 'Đã kiểm tra với Store — không tìm thấy giao dịch Ecosy Pro trước đó trên tài khoản này.'
+      : 'Checked with Store — no prior Ecosy Pro purchases found on this account.';
 
   // S7 Settings
   String get s7Title => isVi ? 'Cài đặt' : 'Settings';

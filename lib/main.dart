@@ -4,8 +4,12 @@
 /// following Ecosy Studio Design System v1.0 (Warm Paper & Obsidian Ink).
 library;
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'data/spend_repository.dart';
 import 'screens/app_shell.dart';
@@ -14,6 +18,19 @@ import 'theme/ecosy_tokens.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Google Mobile Ads SDK safely on mobile platforms only.
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    try {
+      unawaited(MobileAds.instance.initialize().catchError((Object _) {
+        return InitializationStatus(const <String, AdapterStatus>{});
+      }));
+    } catch (_) {
+      // Never block offline-first startup if ad SDK cannot initialize.
+    }
+  }
 
   // Graceful root crash-recovery fallback (never show raw red screen in production).
   ErrorWidget.builder = (FlutterErrorDetails details) {

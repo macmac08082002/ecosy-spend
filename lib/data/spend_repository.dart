@@ -4,6 +4,8 @@
 /// and deterministic `InMemorySpendStore` for fast unit/widget testing.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -11,6 +13,7 @@ import 'package:sqflite/sqflite.dart';
 import '../core/bills.dart';
 import '../core/i18n.dart';
 import '../core/money.dart';
+import '../services/billing_service.dart';
 import '../services/export_service.dart';
 import '../services/fx_sync_service.dart';
 import '../services/monetization_service.dart';
@@ -326,14 +329,25 @@ class SpendController extends ChangeNotifier {
     required this.store,
     this.clockNow,
     FxSyncService? fxSyncService,
-  }) : _fxSyncService = fxSyncService ?? const FxSyncService() {
+    BillingService? billingService,
+    BillingGateway? billingGateway,
+  })  : _fxSyncService = fxSyncService ?? const FxSyncService(),
+        _ownsBillingService = billingService == null {
     final current = now;
     _selectedMonth = DateTime(current.year, current.month, 1);
+    this.billingService = billingService ??
+        BillingService(
+          gateway: billingGateway,
+          onProUnlocked: unlockPro,
+          isProGetter: () => _settings.isPro,
+        );
   }
 
   final SpendDataStore store;
   final DateTime? clockNow;
   final FxSyncService _fxSyncService;
+  final bool _ownsBillingService;
+  late final BillingService billingService;
 
   DateTime get now => clockNow ?? DateTime.now();
 
@@ -460,6 +474,9 @@ class SpendController extends ChangeNotifier {
       _fxRates = loadedFx;
       _isLoading = false;
       notifyListeners();
+      // Attach Google Play / StoreKit purchaseStream listener early without
+      // blocking offline-first startup rendering.
+      unawaited(billingService.initialize().catchError((Object _) {}));
     } catch (e) {
       _isLoading = false;
       _errorMessage = e.toString();
@@ -755,8 +772,18 @@ class SpendController extends ChangeNotifier {
     }
   }
 
+  /// Grants Pro entitlement. MUST only be called by [BillingService] upon a
+  /// verified Store `purchased` or `restored` event (never directly from UI).
   Future<void> unlockPro() async {
     await updateSettings(_settings.copyWith(isPro: true));
+  }
+
+  @override
+  void dispose() {
+    if (_ownsBillingService) {
+      billingService.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> grantRewardedExport24h() async {

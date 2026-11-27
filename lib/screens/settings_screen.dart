@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 
 import '../core/money.dart';
 import '../data/spend_repository.dart';
+import '../services/external_link_service.dart';
 import '../services/monetization_service.dart';
 import '../theme/ecosy_theme.dart';
 import '../theme/ecosy_tokens.dart';
@@ -25,10 +26,12 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenPaywall,
+    this.linkService = ExternalLinkService.instance,
   });
 
   final SpendController controller;
   final VoidCallback onOpenPaywall;
+  final ExternalLinkService linkService;
 
   @override
   Widget build(BuildContext context) {
@@ -274,22 +277,29 @@ class SettingsScreen extends StatelessWidget {
                 icon: EcosyIcons.externalLink,
                 title: s.s7Support,
                 trailingValue: '',
-                onTap: () => _showUrlDialog(context, s.s7Support, MonetizationService.supportUrl),
+                onTap: () => _openExternalOrFallback(context, s.s7Support, MonetizationService.supportUrl),
                 isVi: isVi,
               ),
               _SettingsNavRow(
                 icon: EcosyIcons.externalLink,
                 title: s.s7PrivacyLink,
                 trailingValue: '',
-                onTap: () =>
-                    _showUrlDialog(context, s.s7PrivacyLink, MonetizationService.privacyUrl),
+                onTap: () => _openExternalOrFallback(
+                  context,
+                  s.s7PrivacyLink,
+                  MonetizationService.privacyUrl,
+                ),
                 isVi: isVi,
               ),
               _SettingsNavRow(
                 icon: EcosyIcons.externalLink,
                 title: s.s7TermsLink,
                 trailingValue: '',
-                onTap: () => _showUrlDialog(context, s.s7TermsLink, MonetizationService.termsUrl),
+                onTap: () => _openExternalOrFallback(
+                  context,
+                  s.s7TermsLink,
+                  MonetizationService.termsUrl,
+                ),
                 isVi: isVi,
                 isLast: true,
               ),
@@ -612,6 +622,13 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _openExternalOrFallback(BuildContext context, String title, String url) async {
+    final launched = await linkService.openExternalUrl(url);
+    if (!launched && context.mounted) {
+      _showUrlDialog(context, title, url);
+    }
   }
 
   void _showUrlDialog(BuildContext context, String title, String url) {

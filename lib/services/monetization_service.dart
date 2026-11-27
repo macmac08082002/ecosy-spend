@@ -43,12 +43,14 @@ enum ProPlanId {
 class ProPlanOffer {
   const ProPlanOffer({
     required this.id,
+    required this.storeProductId,
     required this.priceVnd,
     required this.priceUsd,
     required this.isHighlighted,
   });
 
   final ProPlanId id;
+  final String storeProductId;
   final String priceVnd;
   final String priceUsd;
   final bool isHighlighted;
@@ -59,6 +61,17 @@ class ProPlanOffer {
 
 class MonetizationService {
   MonetizationService._();
+
+  /// Canonical Store IAP / Subscription SKU IDs (matched 1:1 with Play Console & App Store Connect).
+  static const String skuLifetime = 'pro.ecosy.spend.lifetime';
+  static const String skuAnnual = 'pro.ecosy.spend.pro.annual';
+  static const String skuMonthly = 'pro.ecosy.spend.pro.monthly';
+
+  static const Set<String> allProSkus = <String>{
+    skuLifetime,
+    skuAnnual,
+    skuMonthly,
+  };
 
   /// Google Official AdMob Test Ad Unit IDs (safe for dev/QA/device testing).
   static const String androidTestAppId = 'ca-app-pub-3940256099942544~3347511713';
@@ -73,6 +86,27 @@ class MonetizationService {
   static const String androidTestRewardedId = 'ca-app-pub-3940256099942544/5224354917';
   static const String iosTestRewardedId = 'ca-app-pub-3940256099942544/1712485313';
 
+  /// Optional production AdMob Banner IDs injected via `--dart-define`.
+  /// Defaults strictly to Google Official Test Banner IDs when not provided.
+  static const String _definedAndroidBannerId = String.fromEnvironment(
+    'ADMOB_ANDROID_BANNER_ID',
+    defaultValue: androidTestBannerId,
+  );
+  static const String _definedIosBannerId = String.fromEnvironment(
+    'ADMOB_IOS_BANNER_ID',
+    defaultValue: iosTestBannerId,
+  );
+
+  static String resolvedAndroidBannerId({String? override}) {
+    final candidate = (override ?? _definedAndroidBannerId).trim();
+    return candidate.isEmpty ? androidTestBannerId : candidate;
+  }
+
+  static String resolvedIosBannerId({String? override}) {
+    final candidate = (override ?? _definedIosBannerId).trim();
+    return candidate.isEmpty ? iosTestBannerId : candidate;
+  }
+
   static const String termsUrl = 'https://ecosy.pro/terms';
   static const String privacyUrl = 'https://ecosy.pro/privacy';
   static const String supportUrl = 'https://ecosy.pro/support';
@@ -82,23 +116,50 @@ class MonetizationService {
   static const List<ProPlanOffer> plans = <ProPlanOffer>[
     ProPlanOffer(
       id: ProPlanId.lifetime,
+      storeProductId: skuLifetime,
       priceVnd: '99.000₫',
       priceUsd: '\$4.99',
       isHighlighted: true,
     ),
     ProPlanOffer(
       id: ProPlanId.annual,
+      storeProductId: skuAnnual,
       priceVnd: '59.000₫/năm',
       priceUsd: '\$2.99/yr',
       isHighlighted: false,
     ),
     ProPlanOffer(
       id: ProPlanId.monthly,
+      storeProductId: skuMonthly,
       priceVnd: '19.000₫/tháng',
       priceUsd: '\$0.99/mo',
       isHighlighted: false,
     ),
   ];
+
+  static String productIdFor(ProPlanId planId) {
+    switch (planId) {
+      case ProPlanId.lifetime:
+        return skuLifetime;
+      case ProPlanId.annual:
+        return skuAnnual;
+      case ProPlanId.monthly:
+        return skuMonthly;
+    }
+  }
+
+  static ProPlanId? planIdForProduct(String productId) {
+    switch (productId) {
+      case skuLifetime:
+        return ProPlanId.lifetime;
+      case skuAnnual:
+        return ProPlanId.annual;
+      case skuMonthly:
+        return ProPlanId.monthly;
+      default:
+        return null;
+    }
+  }
 
   /// Deterministic ad eligibility gate.
   static bool canShowAd({
