@@ -1,0 +1,26 @@
+name: ecosy_spend
+description: "Ecosy Spend — Offline-first personal expense tracker, 3-second calculator ledger & recurring bill/free-trial radar by Ecosy Studio."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  shared_preferences: ^2.3.3
+  intl: ^0.20.2
+  lucide_icons_flutter: ^3.1.0
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

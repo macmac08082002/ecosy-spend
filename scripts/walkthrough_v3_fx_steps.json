@@ -1,0 +1,16 @@
+[
+  {"action": "keyevent", "key": "224"},
+  {"action": "force_stop"},
+  {"action": "launch"},
+  {"action": "wait", "seconds": 3.5},
+  {"action": "tap_text", "query": "Bắt đầu ghi chép", "stop_on_fail": false},
+  {"action": "wait", "seconds": 1.2},
+  {"action": "tap", "x": 945, "y": 2176},
+  {"action": "wait", "seconds": 1.2},
+  {"action": "dump_ui"},
+  {"action": "tap_text", "query": "Đồng bộ tỷ giá trực tuyến", "stop_on_fail": false},
+  {"action": "tap_text", "query": "Sync Live FX", "stop_on_fail": false},
+  {"action": "wait", "seconds": 4.0},
+  {"action": "dump_ui"},
+  {"action": "screencap", "out": "workspace/runtime/screenshots/ecosy_spend_v3_settings_fx.png"}
+]
